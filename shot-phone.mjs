@@ -43,15 +43,14 @@ try {
   await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 910, deviceScaleFactor: 1, mobile: true });
   await send('Page.navigate', { url: 'http://localhost:8123/' });
   await new Promise((r) => setTimeout(r, 2500));
-  // Align the grid's top edge exactly with the bottom of the sticky filter
-  // bar, measured live: scrollY = grid absolute top - filter bar height.
-  // The previous fixed offset (-64) left the first card's top hidden behind
-  // the ~281px-tall mobile filter bar, so only its bottom ("with Miles" +
-  // "View at Best Buy") showed as an orphan. Viewport 390x910 fits both
-  // cards whole above the tab bar: 281 filter + 281 card + 12 gap + 279
-  // card + 50 tab bar = 903, 7px slack.
+  // Align the result line ("Showing N of 53 deals · Checked 28 Nov") exactly
+  // below the sticky bars, measured live: scrollY = result-row absolute top
+  // - filter bar height - mobile top bar height. The mobile filter bar is
+  // compact now (search + Filter & Sort button + one scrollable pill row),
+  // so the stack is: 46 top bar + ~104 filters + ~20 result line + 281 card
+  // + 12 gap + 279 card + 50 tab bar = ~792, inside the 910 viewport.
   await send('Runtime.evaluate', {
-    expression: `(() => { const f = document.getElementById('filters').getBoundingClientRect().height; const g = document.getElementById('grid').getBoundingClientRect().top + window.scrollY; window.scrollTo(0, g - f); return 'scrolled:' + window.scrollY; })()`,
+    expression: `(() => { const t = document.querySelector('.m-top').getBoundingClientRect().height; const f = document.getElementById('filters').getBoundingClientRect().height; const r = document.getElementById('resultRow').getBoundingClientRect().top + window.scrollY; window.scrollTo(0, r - f - t); return 'scrolled:' + window.scrollY; })()`,
     returnByValue: true,
   });
   await new Promise((r) => setTimeout(r, 900));

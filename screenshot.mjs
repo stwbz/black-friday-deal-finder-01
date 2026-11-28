@@ -12,9 +12,10 @@ const chromium = `${process.env.HOME}/.cache/ms-playwright/chromium-1255/chrome-
 const shots = [
   { name: '01-cover.png', url: 'http://localhost:8123/', width: 1280, height: 1020 },
   { name: '02-filtered.png', url: 'http://localhost:8123/?discount=50', width: 1280, height: 1020 },
-  // Anchor jump scrolls to the compare table (scroll-margin-top clears the
-  // sticky header). Taller viewport shows all 20 compare rows.
-  { name: '03-compare.png', url: 'http://localhost:8123/#compare', width: 1280, height: 1060 },
+  // Anchor jump switches to the compare view. Taller viewport shows the
+  // search box + all 20 compare rows (table bottom sits at doc y≈1171,
+  // measured live; 1190 leaves a small margin below the last row).
+  { name: '03-compare.png', url: 'http://localhost:8123/#compare', width: 1280, height: 1190 },
   // Phone (04) is NOT captured here: plain headless --screenshot cannot
   // capture a scrolled page (blank frame). Run `node shot-phone.mjs`
   // (CDP: navigate, wait for paint, scroll, capture) after this script.
