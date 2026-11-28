@@ -40,6 +40,8 @@ export function renderLegend(deals, onPick) {
     const n = deals.filter((d) => d.verdict === key).length;
     const chip = el("button", "chip");
     chip.dataset.verdict = key;
+    chip.title = `Filter by ${v.label}`;
+    chip.setAttribute("aria-pressed", "false");
     const dot = el("span", "dot " + key);
     chip.append(dot, document.createTextNode(`${v.label} · ${n}`));
     chip.addEventListener("click", () => onPick(key));
@@ -81,6 +83,7 @@ export function dealCard(d) {
   c.append(el("div", "save", "You save " + money(saved(d))));
   c.append(el("span", "badge " + d.verdict, VERDICTS[d.verdict].label));
   c.append(el("p", "evidence", d.evidence));
+  const foot = el("div", "card-foot");
   if (d.alsoAt && d.alsoAt.length) {
     const row = el("div", "compare-row");
     const cheapest = [...d.alsoAt, { store: d.store, price: d.sale }].sort((a, b) => a.price - b.price)[0];
@@ -89,14 +92,15 @@ export function dealCard(d) {
     row.append(document.createTextNode(parts[0] + " — "));
     const b = el("b", "", `cheapest: ${cheapest.store} ${money(cheapest.price)}`);
     row.append(b);
-    c.append(row);
+    foot.append(row);
   }
-  c.append(el("p", "checked", `Checked ${d.checked} · ${d.store}, via ${d.source}`));
+  foot.append(el("p", "checked", `Checked ${d.checked} · ${d.store}, via ${d.source}`));
   const go = el("a", "go", `View at ${d.store} →`);
   go.href = d.url;
   go.target = "_blank";
   go.rel = "noopener";
-  c.append(go);
+  foot.append(go);
+  c.append(foot);
   return c;
 }
 
@@ -108,6 +112,7 @@ export function renderGrid(deals, total) {
     document.createTextNode("Showing "),
     el("b", "", String(deals.length)),
     document.createTextNode(` of ${total} deals`),
+    document.createTextNode(" · Checked 28 Nov"),
   );
   grid.replaceChildren();
   if (!deals.length) {
@@ -117,28 +122,55 @@ export function renderGrid(deals, total) {
   for (const d of deals) grid.append(dealCard(d));
 }
 
-export function renderCompare(deals) {
+export function renderCompare(deals, q = "") {
   const table = document.getElementById("compareTable");
-  const rows = deals.filter((d) => d.alsoAt && d.alsoAt.length);
+  const query = q.trim().toLowerCase();
+  const rows = deals
+    .filter((d) => d.alsoAt && d.alsoAt.length)
+    .filter((d) => !query || d.product.toLowerCase().includes(query));
   const head = document.createElement("tr");
-  for (const h of ["Product", "Store", "Price", "Usual", "Off"]) head.append(el("th", "", h));
+  for (const h of ["Product", "Store", "Verdict", "Price", "Usual", "Off", "Buy"]) head.append(el("th", "", h));
   const thead = document.createElement("thead");
   thead.append(head);
   const tbody = document.createElement("tbody");
-  for (const d of rows) {
-    const options = [{ store: d.store, price: d.sale, url: d.url }, ...d.alsoAt];
-    const best = Math.min(...options.map((o) => o.price));
-    for (const o of options) {
+  rows.forEach((d, gi) => {
+    const options = [{ store: d.store, price: d.sale, url: d.url }, ...d.alsoAt].sort(
+      (a, b) => a.price - b.price,
+    );
+    const best = options[0].price;
+    options.forEach((o, oi) => {
       const tr = document.createElement("tr");
+      if (oi === 0) tr.classList.add("grp-first");
+      if (gi % 2 === 1) tr.classList.add("grp-alt");
       tr.append(el("td", "", d.product));
       tr.append(el("td", "", o.store));
-      const price = el("td", o.price === best ? "best" : "", money(o.price));
-      tr.append(price);
+      const vtd = el("td", "");
+      vtd.append(el("span", "badge " + d.verdict, VERDICTS[d.verdict].label));
+      tr.append(vtd);
+      tr.append(el("td", o.price === best ? "best" : "", money(o.price)));
       tr.append(el("td", "", money(d.usual)));
       const off = pctOff({ sale: o.price, usual: d.usual });
-      tr.append(el("td", "", off ? "−" + off + "%" : "0%"));
+      tr.append(el("td", "", off > 0 ? "−" + off + "%" : "—"));
+      const buy = el("td", "");
+      if (o.url) {
+        const a = el("a", "buy", "Buy →");
+        a.href = o.url;
+        a.target = "_blank";
+        a.rel = "noopener";
+        buy.append(a);
+      } else {
+        buy.textContent = "—";
+      }
+      tr.append(buy);
       tbody.append(tr);
-    }
+    });
+  });
+  if (!rows.length) {
+    const tr = document.createElement("tr");
+    const td = el("td", "", "No product matches — try another search.");
+    td.colSpan = 7;
+    tr.append(td);
+    tbody.append(tr);
   }
   table.replaceChildren(thead, tbody);
 }

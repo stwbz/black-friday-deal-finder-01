@@ -6,18 +6,58 @@ import { applyFilters, sortDeals } from "./filters.js";
 import { dealCard, renderCompare, renderGrid, renderLegend, renderStats, renderTop } from "./render.js";
 
 const state = { q: "", category: "All", store: "All", minPct: 0, sort: "best", newlows: false, verdict: "" };
+let compareQ = "";
 
 const $ = (id) => document.getElementById(id);
 
 function refresh() {
   const list = sortDeals(applyFilters(DEALS, state), state.sort);
   renderGrid(list, DEALS.length);
+  const filtering =
+    state.q.trim() !== "" || state.category !== "All" || state.store !== "All" ||
+    state.minPct > 0 || state.sort !== "best" || state.newlows || state.verdict !== "";
+  // F2: the top picks duplicate the grid once a filter is on — hide them so
+  // the results get the room.
+  document.querySelector(".top-picks").classList.toggle("hidden", filtering);
+  // F1: reset only makes sense while something is filtered.
+  document.getElementById("resetFilters").hidden = !filtering;
+  // F1: the control that is actually filtering gets the amber accent.
+  $("q").parentElement.classList.toggle("active", state.q.trim() !== "");
+  $("store").classList.toggle("active", state.store !== "All");
+  $("discount").classList.toggle("active", state.minPct > 0);
+  $("sort").classList.toggle("active", state.sort !== "best");
+  // M2: badge on the Filter & Sort button counts the drawer controls in use.
+  const advCount =
+    (state.store !== "All" ? 1 : 0) + (state.minPct > 0 ? 1 : 0) +
+    (state.sort !== "best" ? 1 : 0) + (state.newlows ? 1 : 0);
+  const fc = $("filterCount");
+  fc.hidden = advCount === 0;
+  fc.textContent = advCount ? ` \u00b7 ${advCount}` : "";
   document.querySelectorAll("#legend .chip").forEach((c) => {
-    c.classList.toggle("on", c.dataset.verdict === state.verdict);
+    const on = c.dataset.verdict === state.verdict;
+    c.classList.toggle("on", on);
+    c.setAttribute("aria-pressed", on ? "true" : "false");
   });
   document.querySelectorAll("#catPills .pill").forEach((p) => {
     p.classList.toggle("on", p.dataset.cat === state.category);
   });
+}
+
+function resetFilters() {
+  state.q = "";
+  state.category = "All";
+  state.store = "All";
+  state.minPct = 0;
+  state.sort = "best";
+  state.newlows = false;
+  state.verdict = "";
+  $("q").value = "";
+  $("store").value = "All";
+  $("discount").value = "0";
+  $("sort").value = "best";
+  $("newlows").checked = false;
+  $("filters").classList.remove("drawer-open");
+  refresh();
 }
 
 function showView(name) {
@@ -67,6 +107,14 @@ function buildControls() {
   $("newlows").addEventListener("change", (e) => {
     state.newlows = e.target.checked;
     refresh();
+  });
+  $("filterBtn").addEventListener("click", () => {
+    $("filters").classList.toggle("drawer-open");
+  });
+  $("resetFilters").addEventListener("click", resetFilters);
+  $("compareQ").addEventListener("input", (e) => {
+    compareQ = e.target.value;
+    renderCompare(DEALS, compareQ);
   });
 
   document.querySelectorAll("[data-view]").forEach((b) => {
@@ -140,6 +188,12 @@ document.querySelectorAll(".opts").forEach((group) => {
   });
 });
 document.getElementById("quizGo").addEventListener("click", runQuiz);
+
+const toTop = document.getElementById("toTop");
+window.addEventListener("scroll", () => {
+  toTop.classList.toggle("show", window.scrollY > 600);
+}, { passive: true });
+toTop.addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
 
 buildControls();
 renderStats(DEALS, STORES);
